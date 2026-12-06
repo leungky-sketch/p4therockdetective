@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>岩石神探：地質大搜查</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #FEF9C3 0%, #E0F2FE 50%, #DCFCE7 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: #1E293B;
+    }
+
+    /* 可愛立體按鈕樣式 */
+    .btn-cartoon {
+      transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+    }
+    .btn-cartoon:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.2);
+    }
+    .btn-cartoon:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+    }
+    .btn-cartoon:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 卡片與氣泡動畫 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); background-color: #EF4444; }
+      50% { transform: scale(1.06); background-color: #DC2626; }
+    }
+    .timer-urgent {
+      animation: urgentPulse 0.6s infinite;
+    }
+
+    /* 放大鏡鏡片特效 */
+    .magnifier-lens {
+      pointer-events: none;
+      box-shadow:
+        0 12px 28px rgba(15, 23, 42, 0.35),
+        inset 0 0 18px rgba(255, 255, 255, 0.65),
+        0 0 0 6px #F59E0B,
+        0 0 0 10px #B45309;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.35), rgba(255,255,255,0.05) 60%, rgba(14,165,233,0.15) 100%);
+      backdrop-filter: contrast(1.08) brightness(1.05);
+    }
+
+    /* 背景點陣紋理 */
+    .bg-dots {
+      background-image: radial-gradient(#94A3B8 1.2px, transparent 1.2px);
+      background-size: 20px 20px;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.4);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-dots flex flex-col items-center justify-between p-2 sm:p-4">
+
+  <!-- 頂部導航列（遊戲中顯示） -->
+  <header id="top-bar" class="hidden w-full max-w-5xl bg-white/95 backdrop-blur-md border-4 border-amber-400 rounded-3xl px-3 py-2.5 sm:px-5 sm:py-3 shadow-lg mb-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- 關卡與分數 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span class="bg-amber-500 text-white font-black px-3 py-1 rounded-2xl text-sm sm:text-base shadow-sm">
+          第 <span id="hud-level">1</span> / 7 案
+        </span>
+        <div class="bg-sky-100 border-2 border-sky-300 px-3 py-1 rounded-2xl flex items-center gap-1.5">
+          <span class="text-lg">⭐</span>
+          <span class="font-black text-sky-900 text-sm sm:text-base"><span id="hud-score">0</span> 分</span>
+        </div>
+      </div>
+
+      <!-- 60秒倒數計時器 -->
+      <div class="flex-1 min-w-[160px] max-w-xs mx-1">
+        <div class="flex justify-between items-center text-xs sm:text-sm font-black mb-1 px-1">
+          <span class="text-slate-600 flex items-center gap-1">⏱️ 破案倒數</span>
+          <span id="timer-text" class="text-emerald-600 text-base">60 秒</span>
+        </div>
+        <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden border-2 border-slate-300 p-0.5">
+          <div id="timer-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- 偵探錦囊（全場3次） & 音效開關 -->
+      <div class="flex items-center gap-2">
+        <button id="btn-hint" onclick="useHint()" class="btn-cartoon bg-gradient-to-b from-yellow-300 to-amber-400 border-2 border-amber-600 rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 text-amber-950 font-black text-xs sm:text-sm" title="使用偵探錦囊（全場共用3次）">
+          <span>💡 錦囊</span>
+          <div id="hint-icons" class="flex items-center gap-0.5">
+            <span class="hint-dot text-base">🔍</span>
+            <span class="hint-dot text-base">🔍</span>
+            <span class="hint-dot text-base">🔍</span>
+          </div>
+        </button>
+
+        <button id="btn-sound" onclick="toggleSound()" class="btn-cartoon bg-slate-100 border-2 border-slate-300 rounded-2xl p-2 text-lg leading-none" title="開關音效">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主舞台容器 -->
+  <main class="w-full max-w-5xl flex-1 flex items-center justify-center">
+
+    <!-- 畫面 1：開始畫面 -->
+    <section id="screen-start" class="w-full max-w-2xl bg-white/95 border-4 border-amber-400 rounded-[2rem] p-6 sm:p-8 shadow-2xl text-center animate-pop">
+      <div class="inline-block bg-amber-100 border-2 border-amber-400 text-amber-800 font-black px-4 py-1 rounded-full text-xs sm:text-sm mb-3">
+        🇭🇰 香港小學四年級常識科 • 地球與岩石特訓
+      </div>
+
+      <!-- 卡通偵探 SVG 徽章 -->
+      <div class="w-32 h-32 sm:w-36 sm:h-36 mx-auto mb-3 animate-float">
+        <svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-md">
+          <!-- 背景圓徽章 -->
+          <circle cx="80" cy="80" r="74" fill="#FEF08A" stroke="#F59E0B" stroke-width="6"/>
+          <circle cx="80" cy="80" r="64" fill="#E0F2FE" stroke="#38BDF8" stroke-width="3" stroke-dasharray="6 4"/>
+          <!-- 小偵探身體 -->
+          <path d="M44 136 C44 112, 116 112, 116 136 Z" fill="#B45309" stroke="#78350F" stroke-width="3"/>
+          <path d="M68 116 L80 134 L92 116 Z" fill="#FFFFFF"/>
+          <polygon points="80,118 75,132 80,136 85,132" fill="#EF4444"/>
+          <!-- 小偵探頭部 -->
+          <circle cx="80" cy="82" r="28" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+          <!-- 腮紅 -->
+          <ellipse cx="64" cy="88" rx="5" ry="3" fill="#FCA5A5" opacity="0.8"/>
+          <ellipse cx="96" cy="88" rx="5" ry="3" fill="#FCA5A5" opacity="0.8"/>
+          <!-- 眼睛與微笑 -->
+          <circle cx="70" cy="80" r="3.5" fill="#1E293B"/>
+          <circle cx="90" cy="80" r="3.5" fill="#1E293B"/>
+          <circle cx="71" cy="79" r="1.2" fill="#FFFFFF"/>
+          <circle cx="91" cy="79" r="1.2" fill="#FFFFFF"/>
+          <path d="M74 91 Q80 97 86 91" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+          <!-- 偵探獵鹿帽 -->
+          <path d="M50 64 Q80 34 110 64 Z" fill="#D97706" stroke="#78350F" stroke-width="3"/>
+          <ellipse cx="80" cy="64" rx="36" ry="7" fill="#92400E" stroke="#78350F" stroke-width="2.5"/>
+          <!-- 手持放大鏡 -->
+          <line x1="108" y1="108" x2="126" y2="126" stroke="#78350F" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="102" cy="102" r="16" fill="#BAE6FD" fill-opacity="0.7" stroke="#F59E0B" stroke-width="5"/>
+          <path d="M95 95 A8 8 0 0 1 105 93" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2">
+        《岩石神探：地質大搜查》
+      </h1>
+      <p class="text-slate-600 font-bold text-sm sm:text-base mb-5 leading-relaxed">
+        各位小小地質偵探準備好未？快啲拎起放大鏡，觀察現場岩石嘅紋理、氣孔同化石線索，破解 7 大地質懸案啦！
+      </p>
+
+      <!-- 玩法簡介卡片 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-6">
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
+          <div class="text-2xl mb-1">🔍 第一步：看圖推理</div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">用<span class="text-amber-700 font-bold">互動放大鏡</span>睇真啲岩石結構，配合線索估出正確岩石！</p>
+        </div>
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
+          <div class="text-2xl mb-1">⚡ 第二步：特質追擊</div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">答中岩石名後，再回答形成原因或物理特質，先算正式破案！</p>
+        </div>
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3">
+          <div class="text-2xl mb-1">💡 限時與錦囊</div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium">每案限時 <span class="text-rose-600 font-bold">60 秒</span>，全場共有 <span class="text-amber-600 font-bold">3 次</span> 偵探錦囊幫你排除錯誤選項！</p>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="startGame(false)" class="btn-cartoon bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-700 text-white font-black text-lg sm:text-xl px-8 py-3.5 rounded-2xl flex items-center justify-center gap-2">
+          <span>🕵️‍♂️ 開始搜查（循序漸進）</span>
+        </button>
+        <button onclick="startGame(true)" class="btn-cartoon bg-gradient-to-b from-sky-400 to-sky-600 border-2 border-sky-700 text-white font-black text-base sm:text-lg px-6 py-3.5 rounded-2xl flex items-center justify-center gap-2">
+          <span>🎲 隨機案件挑戰</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 畫面 2：核心破案遊戲畫面 -->
+    <section id="screen-game" class="hidden w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- 左側：岩石觀察台 + 互動放大鏡 + 現場線索 -->
+      <div class="lg:col-span-5 bg-white/95 border-4 border-sky-400 rounded-[2rem] p-4 sm:p-5 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="bg-sky-100 text-sky-800 border-2 border-sky-300 font-black px-3 py-1 rounded-xl text-xs sm:text-sm">
+              🔬 證物觀察台
+            </span>
+            <span class="text-xs font-bold text-slate-500 animate-pulse">
+              👆 滑鼠移動 / 手指按住岩石放大觀察！
+            </span>
+          </div>
+
+          <!-- 互動岩石展示框（含放大鏡） -->
+          <div id="rock-stage" class="relative w-full h-56 sm:h-64 bg-gradient-to-b from-slate-800 via-slate-700 to-slate-900 rounded-3xl border-4 border-slate-600 overflow-hidden cursor-crosshair flex items-center justify-center shadow-inner touch-none">
+            <!-- 網格背景 -->
+            <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(#38BDF8 1px, transparent 1px), linear-gradient(90deg, #38BDF8 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+            <!-- 原始岩石 SVG 容器 -->
+            <div id="rock-svg-container" class="w-48 h-48 sm:w-56 sm:h-56 transition-transform duration-200 pointer-events-none"></div>
+
+            <!-- 放大鏡鏡片（移動時顯示） -->
+            <div id="magnifier" class="hidden absolute w-36 h-36 rounded-full magnifier-lens overflow-hidden z-20 flex items-center justify-center">
+              <div id="magnifier-clone" class="absolute w-48 h-48 sm:w-56 sm:h-56 pointer-events-none"></div>
+              <!-- 微距特徵浮動標籤 -->
+              <div id="magnifier-tag" class="absolute bottom-2 bg-amber-400/95 text-slate-900 font-black text-[10px] px-2 py-0.5 rounded-full shadow border border-amber-600 whitespace-nowrap">
+                微距檢視中
+              </div>
+            </div>
+
+            <!-- 右下角放大提示角標 -->
+            <div class="absolute bottom-2.5 right-2.5 bg-black/60 text-white text-xs font-bold px-2.5 py-1 rounded-full backdrop-blur-sm pointer-events-none">
+              🔍 2.2x 放大鏡
+            </div>
+          </div>
+        </div>
+
+        <!-- 現場微細線索列表 -->
+        <div class="mt-4">
+          <h3 class="font-black text-slate-800 text-sm sm:text-base mb-2 flex items-center gap-1.5">
+            <span>📋 現場微細線索：</span>
+          </h3>
+          <ul id="clue-list" class="space-y-2">
+            <!-- JS 動態插入 3 個線索 -->
+          </ul>
+        </div>
+      </div>
+
+      <!-- 右側：雙階段偵探推理與作答區 -->
+      <div class="lg:col-span-7 bg-white/95 border-4 border-amber-400 rounded-[2rem] p-4 sm:p-6 shadow-xl flex flex-col justify-between relative">
+
+        <!-- 階段指示條 -->
+        <div>
+          <div class="flex items-center gap-2 mb-4">
+            <div id="badge-stage1" class="flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-amber-400 border-amber-600 text-amber-950 shadow-sm">
+              ① 第一階段：線索推理（辨認岩石）
+            </div>
+            <div class="text-slate-400 font-black">➔</div>
+            <div id="badge-stage2" class="flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-slate-100 border-slate-300 text-slate-400">
+              ② 第二階段：特質追擊（鞏固知識）
+            </div>
+          </div>
+
+          <!-- 偵探助手對話氣泡 -->
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-4 flex items-start gap-3">
+            <div class="w-12 h-12 shrink-0 bg-amber-200 rounded-2xl border-2 border-amber-400 flex items-center justify-center text-2xl shadow-sm">
+              🕵️
+            </div>
+            <div class="flex-1">
+              <div class="text-xs font-black text-amber-700 mb-0.5">偵探助手小智：</div>
+              <p id="detective-speech" class="text-sm sm:text-base font-bold text-slate-800 leading-snug">
+                睇真啲放大鏡入面嘅紋理同結構，呢塊究竟係邊一種岩石呢？
+              </p>
+            </div>
+          </div>
+
+          <!-- 問題標題 -->
+          <div class="mb-3">
+            <span id="question-tag" class="inline-block bg-rose-100 text-rose-700 font-black text-xs px-2.5 py-0.5 rounded-lg mb-1">
+              案件線索比對
+            </span>
+            <h2 id="question-text" class="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+              根據以上特徵，這塊神秘岩石屬於哪一種岩石？
+            </h2>
+          </div>
+
+          <!-- 四選一選項容器 -->
+          <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <!-- JS 動態生成選項按鈕 -->
+          </div>
+        </div>
+
+        <!-- 底部即時回饋橫幅 -->
+        <div id="feedback-banner" class="hidden mt-4 rounded-2xl p-3.5 border-2 animate-pop">
+          <div class="flex items-start gap-2.5">
+            <span id="feedback-icon" class="text-2xl">🎉</span>
+            <div class="flex-1">
+              <div id="feedback-title" class="font-black text-base">答啱喇！</div>
+              <p id="feedback-desc" class="text-xs sm:text-sm font-bold mt-0.5"></p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 畫面 3：單關破案結果 / 超時結算彈窗 -->
+    <section id="screen-round-result" class="hidden w-full max-w-xl bg-white border-4 border-emerald-400 rounded-[2rem] p-6 sm:p-8 shadow-2xl text-center animate-pop">
+      <div id="round-result-emoji" class="text-6xl mb-2">🏆</div>
+      <h2 id="round-result-title" class="text-2xl sm:text-3xl font-black text-slate-800 mb-1">案件成功破解！</h2>
+      <p id="round-result-subtitle" class="text-sm sm:text-base font-bold text-emerald-600 mb-4">獲得 150 分（含時間獎勵 +50 分）</p>
+
+      <!-- 岩石檔案卡 -->
+      <div class="bg-slate-50 border-2 border-slate-200 rounded-3xl p-4 text-left mb-5">
+        <div class="flex items-center gap-3 mb-2">
+          <div id="round-result-svg" class="w-16 h-16 bg-slate-800 rounded-2xl p-1.5 shrink-0"></div>
+          <div>
+            <span id="round-result-category" class="inline-block text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 mb-1">火成岩</span>
+            <h3 id="round-result-rockname" class="text-xl font-black text-slate-900">花崗岩 (Granite)</h3>
+          </div>
+        </div>
+        <p id="round-result-fact" class="text-xs sm:text-sm text-slate-700 font-bold leading-relaxed bg-white p-3 rounded-2xl border border-slate-200">
+          地質小百科內容...
+        </p>
+      </div>
+
+      <button id="btn-next-round" onclick="nextRound()" class="btn-cartoon w-full bg-gradient-to-b from-amber-400 to-amber-500 border-2 border-amber-700 text-amber-950 font-black text-lg py-3.5 rounded-2xl">
+        前往下一宗案件 ➔
+      </button>
+    </section>
+
+    <!-- 畫面 4：最終結算與「偵探筆記」畫面 -->
+    <section id="screen-summary" class="hidden w-full max-w-4xl bg-white/95 border-4 border-amber-400 rounded-[2rem] p-5 sm:p-8 shadow-2xl animate-pop">
+      <div class="text-center mb-6">
+        <div id="final-medal" class="text-6xl sm:text-7xl mb-2 animate-float">🏅</div>
+        <div class="inline-block bg-amber-100 border-2 border-amber-400 text-amber-800 font-black px-4 py-1 rounded-full text-xs sm:text-sm mb-2">
+          地質搜查總結報告
+        </div>
+        <h2 id="final-rank-title" class="text-3xl sm:text-4xl font-black text-slate-900 mb-1">
+          香港地質大師
+        </h2>
+        <p id="final-rank-comment" class="text-slate-600 font-bold text-sm sm:text-base">
+          太犀利喇！你對香港同地球嘅岩石瞭如指掌，係名副其實嘅岩石神探！
+        </p>
+      </div>
+
+      <!-- 數據統計卡 -->
+      <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 text-center">
+          <div class="text-xs sm:text-sm font-bold text-sky-700">總得分</div>
+          <div id="stat-score" class="text-2xl sm:text-3xl font-black text-sky-900">0</div>
+        </div>
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 text-center">
+          <div class="text-xs sm:text-sm font-bold text-emerald-700">成功破案</div>
+          <div id="stat-solved" class="text-2xl sm:text-3xl font-black text-emerald-900">0 / 7</div>
+        </div>
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3 text-center">
+          <div class="text-xs sm:text-sm font-bold text-amber-700">平均破案時間</div>
+          <div id="stat-avg-time" class="text-2xl sm:text-3xl font-black text-amber-900">0 秒</div>
+        </div>
+      </div>
+
+      <!-- 偵探筆記（溫習重點） -->
+      <div class="bg-amber-50/80 border-3 border-amber-300 rounded-3xl p-4 sm:p-5 mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg sm:text-xl font-black text-amber-950 flex items-center gap-2">
+            <span>📒 偵探筆記（考前溫習重點）</span>
+          </h3>
+          <span id="notes-badge" class="text-xs font-black bg-amber-200 text-amber-900 px-3 py-1 rounded-full">
+            錯題與重點重溫
+          </span>
+        </div>
+
+        <div id="detective-notes-list" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+          <!-- JS 動態生成錯題溫習卡；若全對則顯示全系列岩石精華總表 -->
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="startGame(false)" class="btn-cartoon bg-gradient-to-b from-emerald-400 to-emerald-600 border-2 border-emerald-700 text-white font-black text-lg px-8 py-3.5 rounded-2xl">
+          🔄 再玩一次（循序挑戰）
+        </button>
+        <button onclick="startGame(true)" class="btn-cartoon bg-gradient-to-b from-sky-400 to-sky-600 border-2 border-sky-700 text-white font-black text-lg px-8 py-3.5 rounded-2xl">
+          🎲 隨機洗牌再挑戰
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="mt-3 text-center text-xs font-bold text-slate-500">
+    香港小學四年級常識科互動溫習遊戲 • 岩石神探：地質大搜查
+  </footer>
+
+  <script>
+    /* ==========================================================================
+       1. Web Audio API 可愛音效合成器（無需任何外部音檔）
+       ========================================================================== */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      playTone(freq, type, duration, delay = 0, vol = 0.15) {
+        if (this.muted) return;
+        try {
+          this.init();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(this.ctx.currentTime + delay);
+          osc.stop(this.ctx.currentTime + delay + duration);
+        } catch (e) {
+          // 忽略音訊初始化限制
+        }
+      },
+
+      click() {
+        this.playTone(620, 'sine', 0.08, 0, 0.12);
+      },
+
+      correct() {
+        // 叮叮！上升雙音
+        this.playTone(587.33, 'triangle', 0.14, 0, 0.18);    // D5
+        this.playTone(880, 'triangle', 0.28, 0.1, 0.2);      // A5
+      },
+
+      wrong() {
+        // 嘟嘟！低沉雙音
+        this.playTone(220, 'sawtooth', 0.16, 0, 0.12);
+        this.playTone(185, 'sawtooth', 0.24, 0.14, 0.12);
+      },
+
+      tick() {
+        // 最後10秒緊迫滴答聲
+        this.playTone(950, 'sine', 0.05, 0, 0.12);
+      },
+
+      hint() {
+        // 魔法閃亮三連音
+        this.playTone(523.25, 'sine', 0.12, 0, 0.15);
+        this.playTone(659.25, 'sine', 0.12, 0.08, 0.15);
+        this.playTone(1046.5, 'sine', 0.25, 0.16, 0.18);
+      },
+
+      victory() {
+        // 過關歡呼和弦琶音
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, 'triangle', 0.25, idx * 0.09, 0.18);
+        });
+      }
+    };
+
+    function toggleSound() {
+      SoundFX.muted = !SoundFX.muted;
+      const btn = document.getElementById('btn-sound');
+      btn.textContent = SoundFX.muted ? '🔇' : '🔊';
+      if (!SoundFX.muted) SoundFX.click();
+    }
+
+    /* ==========================================================================
+       2. 高清卡通岩石 SVG 繪圖庫（精準呈現每種岩石地質特徵）
+       ========================================================================== */
+    const RockSVGs = {
+      granite: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <defs>
+            <clipPath id="clip-granite">
+              <path d="M42,158 C22,145 18,110 28,78 C38,46 72,26 108,28 C144,30 174,56 178,94 C182,132 162,162 126,168 C90,174 62,171 42,158 Z"/>
+            </clipPath>
+          </defs>
+          <!-- 岩石主體底色（淺肉紅帶灰白） -->
+          <path d="M42,158 C22,145 18,110 28,78 C38,46 72,26 108,28 C144,30 174,56 178,94 C182,132 162,162 126,168 C90,174 62,171 42,158 Z" fill="#F3C6B8" stroke="#78350F" stroke-width="5"/>
+          <g clip-path="url(#clip-granite)">
+            <!-- 肉紅色長石結晶塊 -->
+            <polygon points="45,65 62,55 68,72 50,78" fill="#E07A5F"/>
+            <polygon points="110,48 130,42 135,60 115,64" fill="#E07A5F"/>
+            <polygon points="82,112 104,105 108,125 86,128" fill="#E07A5F"/>
+            <polygon points="135,120 155,112 160,132 140,138" fill="#E07A5F"/>
+            <polygon points="42,122 60,115 65,135 45,140" fill="#E07A5F"/>
+            <!-- 灰白色半透明石英結晶 -->
+            <polygon points="72,45 92,40 96,58 76,62" fill="#F8FAFC" opacity="0.9"/>
+            <polygon points="142,72 162,68 166,88 145,92" fill="#E2E8F0" opacity="0.9"/>
+            <polygon points="58,88 78,84 82,102 60,105" fill="#F8FAFC" opacity="0.9"/>
+            <polygon points="112,138 132,135 135,154 114,156" fill="#E2E8F0" opacity="0.9"/>
+            <polygon points="95,74 114,70 116,88 96,90" fill="#F1F5F9" opacity="0.9"/>
+            <!-- 黑色雲母斑點結晶 -->
+            <polygon points="65,74 74,70 76,80 66,82" fill="#1E293B"/>
+            <polygon points="102,56 112,52 114,62 104,64" fill="#0F172A"/>
+            <polygon points="126,86 138,82 140,94 128,96" fill="#1E293B"/>
+            <polygon points="75,132 86,128 88,140 76,142" fill="#0F172A"/>
+            <polygon points="48,100 56,96 58,106 49,108" fill="#1E293B"/>
+            <polygon points="152,100 162,96 164,106 153,108" fill="#0F172A"/>
+            <polygon points="92,150 102,146 104,156 93,158" fill="#1E293B"/>
+            <polygon points="122,104 130,100 132,110 123,112" fill="#0F172A"/>
+            <!-- 陰影立體感 -->
+            <path d="M25,135 Q95,165 175,120 L175,175 L25,175 Z" fill="#000000" opacity="0.14"/>
+          </g>
+        </svg>
+      `,
+
+      basalt: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <defs>
+            <clipPath id="clip-basalt">
+              <path d="M35,150 C18,132 22,92 38,62 C54,32 95,24 132,36 C168,48 182,86 174,122 C166,158 130,170 92,168 C58,166 48,164 35,150 Z"/>
+            </clipPath>
+          </defs>
+          <!-- 深灰黑色火山岩主體 -->
+          <path d="M35,150 C18,132 22,92 38,62 C54,32 95,24 132,36 C168,48 182,86 174,122 C166,158 130,170 92,168 C58,166 48,164 35,150 Z" fill="#334155" stroke="#0F172A" stroke-width="5"/>
+          <g clip-path="url(#clip-basalt)">
+            <!-- 岩漿冷卻暗紋 -->
+            <path d="M30,80 Q90,65 170,95" fill="none" stroke="#1E293B" stroke-width="6" opacity="0.6"/>
+            <path d="M40,125 Q110,110 165,135" fill="none" stroke="#1E293B" stroke-width="5" opacity="0.6"/>
+            <!-- 明顯的氣體逃逸小氣孔 (Gas bubbles/vesicles) -->
+            <circle cx="62" cy="65" r="5.5" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="95" cy="52" r="4" fill="#0F172A" stroke="#64748B" stroke-width="1.2"/>
+            <circle cx="128" cy="64" r="6.5" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="78" cy="92" r="7" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="114" cy="88" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1.2"/>
+            <circle cx="148" cy="96" r="5.5" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="52" cy="112" r="5" fill="#0F172A" stroke="#64748B" stroke-width="1.2"/>
+            <circle cx="92" cy="124" r="6" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="132" cy="128" r="7.5" fill="#0F172A" stroke="#64748B" stroke-width="1.5"/>
+            <circle cx="72" cy="146" r="4.5" fill="#0F172A" stroke="#64748B" stroke-width="1.2"/>
+            <circle cx="112" cy="150" r="5" fill="#0F172A" stroke="#64748B" stroke-width="1.2"/>
+            <circle cx="152" cy="116" r="3.5" fill="#0F172A" stroke="#64748B" stroke-width="1"/>
+            <circle cx="84" cy="70" r="3" fill="#0F172A"/>
+            <circle cx="138" cy="78" r="3.2" fill="#0F172A"/>
+            <!-- 底部陰影 -->
+            <path d="M20,135 Q100,168 180,125 L180,180 L20,180 Z" fill="#020617" opacity="0.35"/>
+          </g>
+        </svg>
+      `,
+
+      sandstone: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <defs>
+            <clipPath id="clip-sandstone">
+              <path d="M32,148 L42,56 C46,42 152,38 160,54 L172,146 C174,160 30,162 32,148 Z"/>
+            </clipPath>
+          </defs>
+          <!-- 黃褐色砂岩塊狀輪廓 -->
+          <path d="M32,148 L42,56 C46,42 152,38 160,54 L172,146 C174,160 30,162 32,148 Z" fill="#EAB308" stroke="#854D0E" stroke-width="5"/>
+          <g clip-path="url(#clip-sandstone)">
+            <!-- 明顯的水平沉積層理 (Strata) -->
+            <rect x="20" y="38" width="165" height="22" fill="#FDE047"/>
+            <rect x="20" y="60" width="165" height="20" fill="#D97706"/>
+            <rect x="20" y="80" width="165" height="24" fill="#F59E0B"/>
+            <rect x="20" y="104" width="165" height="18" fill="#B45309"/>
+            <rect x="20" y="122" width="165" height="22" fill="#FBBF24"/>
+            <rect x="20" y="144" width="165" height="22" fill="#92400E"/>
+            <!-- 層理分界波浪線 -->
+            <path d="M25,60 Q100,56 175,61" fill="none" stroke="#78350F" stroke-width="2" opacity="0.6"/>
+            <path d="M25,80 Q100,84 175,79" fill="none" stroke="#78350F" stroke-width="2" opacity="0.6"/>
+            <path d="M25,104 Q100,100 175,105" fill="none" stroke="#78350F" stroke-width="2" opacity="0.6"/>
+            <path d="M25,122 Q100,126 175,121" fill="none" stroke="#78350F" stroke-width="2" opacity="0.6"/>
+            <!-- 細小砂粒質感點點 -->
+            <g fill="#78350F" opacity="0.55">
+              <circle cx="55" cy="50" r="1.5"/><circle cx="78" cy="48" r="1.5"/><circle cx="115" cy="52" r="1.5"/><circle cx="142" cy="49" r="1.5"/>
+              <circle cx="62" cy="70" r="1.5"/><circle cx="95" cy="68" r="1.5"/><circle cx="128" cy="72" r="1.5"/><circle cx="150" cy="67" r="1.5"/>
+              <circle cx="48" cy="92" r="1.5"/><circle cx="84" cy="90" r="1.5"/><circle cx="112" cy="94" r="1.5"/><circle cx="138" cy="89" r="1.5"/>
+              <circle cx="68" cy="113" r="1.5"/><circle cx="102" cy="112" r="1.5"/><circle cx="134" cy="114" r="1.5"/><circle cx="155" cy="111" r="1.5"/>
+              <circle cx="54" cy="133" r="1.5"/><circle cx="88" cy="131" r="1.5"/><circle cx="120" cy="135" r="1.5"/><circle cx="148" cy="132" r="1.5"/>
+            </g>
+          </g>
+        </svg>
+      `,
+
+      limestone: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <defs>
+            <clipPath id="clip-limestone">
+              <path d="M36,154 C20,136 24,84 44,54 C64,28 134,28 156,54 C176,80 180,134 162,154 C144,172 54,172 36,154 Z"/>
+            </clipPath>
+          </defs>
+          <!-- 灰白色石灰岩主體 -->
+          <path d="M36,154 C20,136 24,84 44,54 C64,28 134,28 156,54 C176,80 180,134 162,154 C144,172 54,172 36,154 Z" fill="#E2E8F0" stroke="#475569" stroke-width="5"/>
+          <g clip-path="url(#clip-limestone)">
+            <!-- 淺灰碳酸鈣沉積紋 -->
+            <ellipse cx="90" cy="70" rx="65" ry="25" fill="#CBD5E1" opacity="0.6"/>
+            <ellipse cx="115" cy="135" rx="60" ry="22" fill="#94A3B8" opacity="0.35"/>
+            <!-- 清晰貝殼化石印痕 1（扇貝） -->
+            <g transform="translate(52, 62) rotate(-18)">
+              <path d="M18,32 L4,14 C10,4 26,4 32,14 Z" fill="#CBD5E1" stroke="#475569" stroke-width="2"/>
+              <line x1="18" y1="32" x2="10" y2="9" stroke="#475569" stroke-width="1.3"/>
+              <line x1="18" y1="32" x2="18" y2="7" stroke="#475569" stroke-width="1.3"/>
+              <line x1="18" y1="32" x2="26" y2="9" stroke="#475569" stroke-width="1.3"/>
+            </g>
+            <!-- 螺旋菊石/海螺化石印痕 2 -->
+            <g transform="translate(112, 82)">
+              <circle cx="20" cy="20" r="16" fill="#CBD5E1" stroke="#475569" stroke-width="2"/>
+              <path d="M20,20 C22,18 24,21 21,23 C17,25 14,20 17,15 C21,10 29,13 29,20 C29,28 20,32 13,27" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <!-- 珊瑚枝狀化石印痕 3 -->
+            <g transform="translate(64, 118)" stroke="#475569" stroke-width="2.5" stroke-linecap="round" fill="none">
+              <path d="M15,28 L15,10 M15,18 L6,8 M15,15 L25,6 M20,11 L22,3"/>
+            </g>
+          </g>
+        </svg>
+      `,
+
+      marble: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <defs>
+            <clipPath id="clip-marble">
+              <path d="M38,154 C22,136 22,74 42,48 C62,24 138,24 158,48 C178,74 178,136 162,154 C146,172 54,172 38,154 Z"/>
+            </clipPath>
+          </defs>
+          <!-- 潔白大理岩主體 -->
+          <path d="M38,154 C22,136 22,74 42,48 C62,24 138,24 158,48 C178,74 178,136 162,154 C146,172 54,172 38,154 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="5"/>
+          <g clip-path="url(#clip-marble)">
+            <!-- 優雅流雲狀灰色帶狀紋理 -->
+            <path d="M20,65 Q75,45 110,80 T185,75" fill="none" stroke="#94A3B8" stroke-width="8" opacity="0.55"/>
+            <path d="M20,72 Q75,52 110,87 T185,82" fill="none" stroke="#475569" stroke-width="2.5" opacity="0.6"/>
+            <path d="M15,118 Q65,140 115,110 T185,128" fill="none" stroke="#94A3B8" stroke-width="10" opacity="0.5"/>
+            <path d="M15,122 Q65,144 115,114 T185,132" fill="none" stroke="#64748B" stroke-width="2" opacity="0.65"/>
+            <path d="M40,155 Q100,138 155,160" fill="none" stroke="#CBD5E1" stroke-width="6"/>
+            <!-- 閃亮方解石結晶星芒 (Sparkles) -->
+            <g fill="#38BDF8">
+              <polygon points="75,55 77,61 83,63 77,65 75,71 73,65 67,63 73,61"/>
+              <polygon points="132,96 134,102 140,104 134,106 132,112 130,106 124,104 130,102"/>
+              <polygon points="64,128 66,133 71,135 66,137 64,142 62,137 57,135 62,133"/>
+              <polygon points="118,46 119,50 123,51 119,52 118,56 117,52 113,51 117,50"/>
+            </g>
+          </g>
+        </svg>
+      `,
+
+      shale: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <!-- 深灰色極薄書頁狀層理結構 -->
+          <!-- 底層薄片 -->
+          <polygon points="26,142 96,164 176,138 106,118" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+          <polygon points="28,131 96,153 174,127 106,107" fill="#475569" stroke="#0F172A" stroke-width="3"/>
+          <polygon points="25,120 96,142 175,116 106,96" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+          <polygon points="30,109 96,131 172,105 106,85" fill="#64748B" stroke="#0F172A" stroke-width="3"/>
+          <polygon points="27,98 96,120 176,94 106,74" fill="#475569" stroke="#0F172A" stroke-width="3"/>
+          <polygon points="32,87 96,109 170,83 106,63" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+          <!-- 頂面與植物葉片化石印痕 -->
+          <polygon points="30,76 96,98 172,72 106,52" fill="#64748B" stroke="#0F172A" stroke-width="3.5"/>
+          <!-- 蕨類植物葉片化石 -->
+          <g transform="translate(82, 64) rotate(12)" stroke="#1E293B" stroke-width="2" fill="none">
+            <path d="M0,12 Q18,8 36,12"/>
+            <path d="M8,10 L5,4 M8,10 L6,17 M16,9 L13,3 M16,9 L14,16 M24,10 L21,4 M24,10 L22,17"/>
+          </g>
+          <!-- 側邊書頁裂紋強調線 -->
+          <line x1="96" y1="98" x2="96" y2="164" stroke="#0F172A" stroke-width="3"/>
+        </svg>
+      `,
+
+      slate: `
+        <svg viewBox="0 0 200 200" class="w-full h-full">
+          <!-- 青灰色平整堅硬片狀結構（板岩瓦片/石板質感） -->
+          <!-- 下層石板 -->
+          <polygon points="28,134 104,162 176,124 100,98" fill="#334155" stroke="#0F172A" stroke-width="4"/>
+          <!-- 中層石板（微錯開顯示平整劈理） -->
+          <polygon points="24,114 102,142 174,104 96,78" fill="#475569" stroke="#0F172A" stroke-width="4"/>
+          <!-- 上層主石板（青灰色光滑表面） -->
+          <polygon points="28,92 104,120 176,82 100,54" fill="#64748B" stroke="#0F172A" stroke-width="4"/>
+          <!-- 頂面高光與細膩絹絲光澤 -->
+          <polygon points="38,91 104,115 166,82 100,59" fill="#94A3B8" opacity="0.45"/>
+          <line x1="58" y1="86" x2="128" y2="74" stroke="#E2E8F0" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+          <line x1="72" y1="96" x2="142" y2="84" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+          <!-- 堅硬直角邊緣高光 -->
+          <polyline points="28,92 104,120 176,82" fill="none" stroke="#CBD5E1" stroke-width="2"/>
+        </svg>
+      `
+    };
+
+    /* ==========================================================================
+       3. 7大關卡題庫資料（緊扣香港小四常識科課程與本地地質特色）
+       ========================================================================== */
+    const ROCK_CASES = [
+      {
+        id: 'granite',
+        name: '花崗岩',
+        engName: 'Granite',
+        category: '火成岩',
+        svgKey: 'granite',
+        zoomTag: '🔍 肉紅、灰白與黑色粗大結晶',
+        clues: [
+          '📍 發現地點：香港獅子山、維多利亞港兩岸及太平山頂一帶',
+          '🔬 放大鏡觀察：由淺肉紅色、灰白色及黑色粗大礦物顆粒緊密組成',
+          '💪 物理測試：質地非常堅硬耐磨，係香港最常見嘅建築石材之一'
+        ],
+        stage1: {
+          question: '根據現場線索同放大鏡觀察，呢塊香港最常見嘅岩石係邊一種？',
+          options: ['花崗岩', '玄武岩', '砂岩', '大理岩'],
+          answer: '花崗岩',
+          hint: '提示：香港獅子山同維港兩岸都係由呢種岩石組成，表面有肉紅、灰白、黑三種粗大結晶粒！'
+        },
+        stage2: {
+          question: '偵探追問：點解花崗岩會有咁粗大、肉眼都睇得清楚嘅礦物結晶顆粒呢？',
+          options: [
+            '因為岩漿喺地底深處緩慢冷卻凝固而成',
+            '因為泥沙喺河床被河水長年沖刷堆積而成',
+            '因為岩漿噴出火山口表面瞬間冷卻而成',
+            '因為海底貝殼同珊瑚遺骸受壓變硬而成'
+          ],
+          answer: '因為岩漿喺地底深處緩慢冷卻凝固而成',
+          hint: '提示：岩漿喺地底好似焗爐入面咁慢慢降溫，礦物就有充足時間慢慢長大成粗大結晶！'
+        },
+        encyclopedia: '花崗岩屬於「火成岩」，由地底深處的岩漿緩慢冷卻而成，含有石英（灰白）、長石（肉紅）和雲母（黑）三種主要礦物。香港約三分之一的陸地（如獅子山）都是由花崗岩構成！'
+      },
+      {
+        id: 'basalt',
+        name: '玄武岩',
+        engName: 'Basalt',
+        category: '火成岩',
+        svgKey: 'basalt',
+        zoomTag: '🔍 表面布滿氣體逃逸小氣孔',
+        clues: [
+          '📍 發現地點：死火山口附近（如香港西貢糧船灣一帶的火山岩區）',
+          '🔬 放大鏡觀察：顏色呈深灰黑色，表面有好多細小嘅圓形氣孔',
+          '⚖️ 物理測試：礦物顆粒極細小，部分帶氣孔嘅樣本感覺較輕身'
+        ],
+        stage1: {
+          question: '呢塊深灰黑色、表面有好多小氣孔嘅火山岩石係邊一種？',
+          options: ['玄武岩', '石灰岩', '頁岩', '板岩'],
+          answer: '玄武岩',
+          hint: '提示：佢喺火山噴發時形成，岩漿入面嘅氣體走咗出嚟，留低好多細小氣孔！'
+        },
+        stage2: {
+          question: '偵探追問：玄武岩表面嘅細小氣孔係點樣形成嘅呢？',
+          options: [
+            '岩漿噴出地面快速冷卻時，入面嘅氣體逃逸留低小孔',
+            '被海邊嘅小螃蟹同貝類動物鑽洞整出嚟',
+            '落酸雨將岩石表面腐蝕出一個個小洞',
+            '地底高溫高壓將石頭壓碎成蜂巢狀'
+          ],
+          answer: '岩漿噴出地面快速冷卻時，入面嘅氣體逃逸留低小孔',
+          hint: '提示：諗吓打開汽水蓋時氣泡走出來嘅情況，熾熱岩漿噴出地面減壓冷卻時都會有氣體走出來！'
+        },
+        encyclopedia: '玄武岩屬於噴出型「火成岩」。當火山爆發、岩漿湧出地面並快速冷卻時，岩漿內的氣體急劇逸出，便在深黑色的岩石上留下許多小氣孔。'
+      },
+      {
+        id: 'sandstone',
+        name: '砂岩',
+        engName: 'Sandstone',
+        category: '沉積岩',
+        svgKey: 'sandstone',
+        zoomTag: '🔍 明顯水平層理與粗糙砂粒',
+        clues: [
+          '📍 發現地點：古代河床、沙漠或淺海邊緣（如香港赤洲、船灣淡水湖一帶）',
+          '🔬 放大鏡觀察：呈黃褐色，有明顯一層層嘅水平層理，見到大細相近嘅砂粒',
+          '✋ 觸感測試：摸上手好似砂紙咁有粗糙嘅顆粒感'
+        ],
+        stage1: {
+          question: '有明顯一層層水平紋理、摸落去似砂紙咁粗糙嘅係邊種岩石？',
+          options: ['砂岩', '大理岩', '花崗岩', '板岩'],
+          answer: '砂岩',
+          hint: '提示：個名已經話咗俾你知，佢主要係由一粒粒「砂」長年累月堆積壓實而成！'
+        },
+        stage2: {
+          question: '偵探追問：砂岩屬於邊一大類岩石？佢係點樣形成嘅？',
+          options: [
+            '沉積岩；由泥沙經風雨河流搬運，層層堆積並被壓實膠結而成',
+            '火成岩；由火山爆發噴出嘅熔岩冷卻而成',
+            '變質岩；由花崗岩喺地底受高溫高壓改變而成',
+            '沉積岩；由岩漿喺海底快速冷卻而成'
+          ],
+          answer: '沉積岩；由泥沙經風雨河流搬運，層層堆積並被壓實膠結而成',
+          hint: '提示：岩石表面有「一層層」嘅水平層理，正正係泥沙長年累月「沉積」落嚟嘅證據！'
+        },
+        encyclopedia: '砂岩是典型的「沉積岩」。風和流水把岩石碎屑（砂粒）帶到河床或海邊，經過數百萬年層層堆積、壓實及膠結後便形成砂岩，因此具有明顯的層理構造。'
+      },
+      {
+        id: 'limestone',
+        name: '石灰岩',
+        engName: 'Limestone',
+        category: '沉積岩',
+        svgKey: 'limestone',
+        zoomTag: '🔍 嵌入海洋貝殼與珊瑚化石',
+        clues: [
+          '📍 發現地點：古代溫暖淺海環境（常見於喀斯特溶洞或海岸地層）',
+          '🔬 放大鏡觀察：灰白色，岩石入面清晰見到貝殼、海螺同珊瑚化石印痕',
+          '🧪 化學測試：滴上稀鹽酸（或白醋）會產生二氧化碳氣泡'
+        ],
+        stage1: {
+          question: '灰白色、入面搵到貝殼同珊瑚化石，滴稀鹽酸會起泡嘅係邊種岩石？',
+          options: ['石灰岩', '玄武岩', '板岩', '花崗岩'],
+          answer: '石灰岩',
+          hint: '提示：呢種岩石主要成份係碳酸鈣，由古代海洋生物（貝殼、珊瑚）遺骸堆積而成！'
+        },
+        stage2: {
+          question: '偵探追問：為甚麼我們經常能在石灰岩裡面發現貝殼或珊瑚化石？',
+          options: [
+            '因為石灰岩主要由古代海洋生物嘅貝殼同骨骼遺骸堆積而成',
+            '因為古代人類鍾意將貝殼雕刻喺岩石上面',
+            '因為火山岩漿流過沙灘時將貝殼包住',
+            '因為地底高溫高壓將泥土變成貝殼形狀'
+          ],
+          answer: '因為石灰岩主要由古代海洋生物嘅貝殼同骨骼遺骸堆積而成',
+          hint: '提示：石灰岩係喺古海洋環境形成嘅沉積岩，海底生物死後遺骸沉積落海底就成為佢嘅一部份！'
+        },
+        encyclopedia: '石灰岩屬於「沉積岩」，主要由古代海洋生物（如貝殼、珊瑚）的碳酸鈣遺骸在海底堆積而成，因此常含有豐富化石，遇酸會產生氣泡。'
+      },
+      {
+        id: 'marble',
+        name: '大理岩',
+        engName: 'Marble',
+        category: '變質岩',
+        svgKey: 'marble',
+        zoomTag: '🔍 優雅流雲紋理與閃亮結晶',
+        clues: [
+          '📍 發現地點：地殼深處曾經受強烈地殼運動擠壓與高溫烘烤嘅地帶',
+          '🔬 放大鏡觀察：潔白底色帶有優雅嘅灰色流雲狀帶狀紋理，方解石結晶閃閃發亮',
+          '🏛️ 生活用途：質地細膩美觀，常用於高級建築地板、雲石枱面同藝術雕像'
+        ],
+        stage1: {
+          question: '潔白帶灰色流雲紋理、結晶閃亮，常用嚟整雕像同高級地板嘅係邊種岩石？',
+          options: ['大理岩', '砂岩', '頁岩', '玄武岩'],
+          answer: '大理岩',
+          hint: '提示：佢俗稱「雲石」，由石灰岩喺地底經歷高溫高壓「變身」而成！'
+        },
+        stage2: {
+          question: '偵探追問：大理岩屬於「變質岩」，佢原本係由邊一種岩石變質而成嘅呢？',
+          options: [
+            '由石灰岩喺地底受高溫同高壓改造而成',
+            '由玄武岩喺火山口冷卻而成',
+            '由砂岩被河水沖刷而成',
+            '由頁岩被太陽暴曬而成'
+          ],
+          answer: '由石灰岩喺地底受高溫同高壓改造而成',
+          hint: '提示：呢兩種岩石都含有碳酸鈣，原本有化石嘅灰白色沉積岩經過地底「高溫高壓」重結晶後，就變成閃亮嘅大理岩！'
+        },
+        encyclopedia: '大理岩（俗稱雲石）屬於「變質岩」，由地底深處的石灰岩在極高溫和高壓下重新結晶改造而成，紋理美麗且具光澤，常被用作雕刻與建築材料。'
+      },
+      {
+        id: 'shale',
+        name: '頁岩',
+        engName: 'Shale',
+        category: '沉積岩',
+        svgKey: 'shale',
+        zoomTag: '🔍 像書頁般極薄層狀結構',
+        clues: [
+          '📍 發現地點：平靜嘅湖底、潟湖或深海泥質沉積區（如香港東平洲一帶）',
+          '🔬 放大鏡觀察：呈深灰色，由極微細嘅黏土顆粒組成，有極薄嘅書頁狀層理',
+          '📖 結構測試：質地較軟，好容易沿住薄層裂開成一片片，有時搵到植物化石'
+        ],
+        stage1: {
+          question: '好似一本書嘅書頁咁片片分明、容易沿住薄層裂開嘅沉積岩係邊一種？',
+          options: ['頁岩', '花崗岩', '大理岩', '玄武岩'],
+          answer: '頁岩',
+          hint: '提示：佢嘅結構好似一疊薄薄嘅「書頁」，所以個名都有個「頁」字！'
+        },
+        stage2: {
+          question: '偵探追問：頁岩通常喺點樣嘅自然環境下形成？',
+          options: [
+            '水流平靜嘅湖底或深海，由極幼細嘅泥土慢慢沉澱壓實而成',
+            '水流湍急嘅大瀑布底下，由大石頭互相撞擊而成',
+            '熾熱嘅火山口中心，由熔岩噴發而成',
+            '沙漠中央，由大風吹起粗砂粒堆積而成'
+          ],
+          answer: '水流平靜嘅湖底或深海，由極幼細嘅泥土慢慢沉澱壓實而成',
+          hint: '提示：好幼細嘅泥粉只有喺水流好「平靜」嘅地方（例如湖底）先會慢慢沉落底堆積！'
+        },
+        encyclopedia: '頁岩屬於「沉積岩」，由水流平靜環境（如湖底）中的細小黏土與淤泥沉積壓實而成，具有薄片狀層理，容易分裂成薄片，香港東平洲便以獨特的頁岩地貌聞名！'
+      },
+      {
+        id: 'slate',
+        name: '板岩',
+        engName: 'Slate',
+        category: '變質岩',
+        svgKey: 'slate',
+        zoomTag: '🔍 平整堅硬且防水的片狀結構',
+        clues: [
+          '📍 發現地點：曾經受地殼擠壓變質嘅山區岩層',
+          '🔬 放大鏡觀察：呈青灰色，結構比頁岩更緊密平整，敲擊時會發出清脆聲音',
+          '🏫 生活用途：比頁岩更堅硬而且防水，古時常被用來製作學校黑板或屋頂瓦片'
+        ],
+        stage1: {
+          question: '呈青灰色、平整堅硬又防水，古時用嚟整黑板同屋頂瓦片嘅變質岩係邊一種？',
+          options: ['板岩', '砂岩', '石灰岩', '花崗岩'],
+          answer: '板岩',
+          hint: '提示：佢可以劈成一塊塊平整堅硬嘅「石板」，古時用嚟做黑板，所以叫做「板」岩！'
+        },
+        stage2: {
+          question: '偵探追問：板岩係由頁岩經過高溫高壓變質而成，變質之後有咩明顯改變？',
+          options: [
+            '變得比頁岩更加堅硬、緊密而且防水',
+            '變得好似海綿咁充滿大氣孔而且好輕',
+            '變到一摸就碎成一粒粒黃色粗砂',
+            '入面長出好多新鮮嘅海洋貝殼'
+          ],
+          answer: '變得比頁岩更加堅硬、緊密而且防水',
+          hint: '提示：頁岩原本好易碎裂，但經過地底高溫高壓「壓實升級」變成板岩後，就變得好堅硬同防水，先至可以做屋頂瓦片！'
+        },
+        encyclopedia: '板岩屬於「變質岩」，由沉積岩中的頁岩在地底受高溫和高壓作用變質而成。它保留了片狀結構，但比頁岩更堅硬、緻密且防水，適合用作屋頂瓦片和石板。'
+      }
+    ];
+
+    /* ==========================================================================
+       4. 遊戲狀態管理變數
+       ========================================================================== */
+    let gameState = {
+      cases: [],
+      currentIndex: 0,
+      stage: 1, // 1 = 辨認岩石, 2 = 特質追擊
+      score: 0,
+      solvedCount: 0,
+      totalTimeUsed: 0,
+      timeLeft: 60,
+      timerInterval: null,
+      hintsLeft: 3, // 全場 7 關共用 3 次錦囊
+      hintUsedInCurrentStage: false,
+      wrongAttemptsInCurrentRound: 0,
+      mistakeNotes: [] // 記錄答錯或超時的題目，供結算「偵探筆記」使用
+    };
+
+    /* ==========================================================================
+       5. 遊戲流程控制函式
+       ========================================================================== */
+    function showScreen(screenId) {
+      ['screen-start', 'screen-game', 'screen-round-result', 'screen-summary'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+
+      const topBar = document.getElementById('top-bar');
+      if (screenId === 'screen-game') {
+        topBar.classList.remove('hidden');
+      } else {
+        topBar.classList.add('hidden');
+      }
+    }
+
+    function startGame(isRandom = false) {
+      SoundFX.click();
+      // 複製題庫，依選擇決定是否隨機洗牌
+      let selectedCases = [...ROCK_CASES];
+      if (isRandom) {
+        for (let i = selectedCases.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [selectedCases[i], selectedCases[j]] = [selectedCases[j], selectedCases[i]];
+        }
+      }
+
+      gameState = {
+        cases: selectedCases,
+        currentIndex: 0,
+        stage: 1,
+        score: 0,
+        solvedCount: 0,
+        totalTimeUsed: 0,
+        timeLeft: 60,
+        timerInterval: null,
+        hintsLeft: 3,
+        hintUsedInCurrentStage: false,
+        wrongAttemptsInCurrentRound: 0,
+        mistakeNotes: []
+      };
+
+      updateHUD();
+      loadCurrentCase();
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = gameState.currentIndex + 1;
+      document.getElementById('hud-score').textContent = gameState.score;
+
+      // 更新全場 3 次錦囊 UI
+      const hintBtn = document.getElementById('btn-hint');
+      const hintIconsContainer = document.getElementById('hint-icons');
+      hintIconsContainer.innerHTML = '';
+
+      for (let i = 0; i < 3; i++) {
+        const span = document.createElement('span');
+        span.className = 'text-sm sm:text-base transition-all';
+        if (i < gameState.hintsLeft) {
+          span.textContent = '💡';
+        } else {
+          span.textContent = '⚫';
+          span.style.opacity = '0.35';
+        }
+        hintIconsContainer.appendChild(span);
+      }
+
+      if (gameState.hintsLeft <= 0 || gameState.hintUsedInCurrentStage) {
+        hintBtn.disabled = true;
+      } else {
+        hintBtn.disabled = false;
+      }
+    }
+
+    function loadCurrentCase() {
+      const currentCase = gameState.cases[gameState.currentIndex];
+      gameState.stage = 1;
+      gameState.timeLeft = 60;
+      gameState.hintUsedInCurrentStage = false;
+      gameState.wrongAttemptsInCurrentRound = 0;
+
+      showScreen('screen-game');
+      updateHUD();
+
+      // 渲染岩石 SVG 與放大鏡克隆層
+      const svgHTML = RockSVGs[currentCase.svgKey];
+      document.getElementById('rock-svg-container').innerHTML = svgHTML;
+      document.getElementById('magnifier-clone').innerHTML = svgHTML;
+      document.getElementById('magnifier-tag').textContent = currentCase.zoomTag;
+      document.getElementById('magnifier').classList.add('hidden');
+
+      // 渲染 3 個現場線索
+      const clueList = document.getElementById('clue-list');
+      clueList.innerHTML = '';
+      currentCase.clues.forEach((clue, idx) => {
+        const li = document.createElement('li');
+        li.className = 'bg-sky-50/90 border-2 border-sky-200 rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-700 animate-pop';
+        li.style.animationDelay = `${idx * 0.08}s`;
+        li.textContent = clue;
+        clueList.appendChild(li);
+      });
+
+      renderStageUI();
+      startTimer();
+    }
+
+    function renderStageUI() {
+      const currentCase = gameState.cases[gameState.currentIndex];
+      const badge1 = document.getElementById('badge-stage1');
+      const badge2 = document.getElementById('badge-stage2');
+      const feedbackBanner = document.getElementById('feedback-banner');
+      feedbackBanner.classList.add('hidden');
+
+      gameState.hintUsedInCurrentStage = false;
+      updateHUD();
+
+      if (gameState.stage === 1) {
+        // 第一階段樣式
+        badge1.className = 'flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-amber-400 border-amber-600 text-amber-950 shadow-sm';
+        badge2.className = 'flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-slate-100 border-slate-300 text-slate-400';
+
+        document.getElementById('detective-speech').textContent = '睇真啲放大鏡入面嘅紋理、氣孔或化石，呢塊究竟係邊一種岩石呢？';
+        document.getElementById('question-tag').textContent = '🔍 第一階段：線索推理';
+        document.getElementById('question-tag').className = 'inline-block bg-amber-100 text-amber-800 font-black text-xs px-2.5 py-0.5 rounded-lg mb-1';
+        document.getElementById('question-text').textContent = currentCase.stage1.question;
+
+        renderOptions(currentCase.stage1.options, currentCase.stage1.answer, true);
+      } else {
+        // 第二階段樣式
+        badge1.className = 'flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-emerald-100 border-emerald-400 text-emerald-800';
+        badge2.className = 'flex-1 py-2 px-3 rounded-2xl font-black text-xs sm:text-sm text-center border-2 transition-all bg-rose-500 border-rose-700 text-white shadow-sm animate-pop';
+
+        document.getElementById('detective-speech').textContent = `好嘢！你成功認出佢係【${currentCase.name}】！快啲回答埋呢條地質特質追問就正式破案喇！`;
+        document.getElementById('question-tag').textContent = '⚡ 第二階段：特質追擊';
+        document.getElementById('question-tag').className = 'inline-block bg-rose-100 text-rose-700 font-black text-xs px-2.5 py-0.5 rounded-lg mb-1';
+        document.getElementById('question-text').textContent = currentCase.stage2.question;
+
+        // 第二階段選項隨機排列（保持固定順序或微洗牌皆可，此處洗牌增加挑戰性）
+        const shuffledOpts = [...currentCase.stage2.options].sort(() => Math.random() - 0.5);
+        renderOptions(shuffledOpts, currentCase.stage2.answer, false);
+      }
+    }
+
+    function renderOptions(options, correctAnswer, isRockNameStage) {
+      const grid = document.getElementById('options-grid');
+      grid.innerHTML = '';
+
+      const rockIcons = {
+        '花崗岩': '🪨',
+        '玄武岩': '🌋',
+        '砂岩': '🏜️',
+        '石灰岩': '🐚',
+        '大理岩': '🏛️',
+        '頁岩': '📖',
+        '板岩': '⬛'
+      };
+
+      const labels = ['A', 'B', 'C', 'D'];
+
+      options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.value = optText;
+        btn.className = 'option-btn btn-cartoon bg-white hover:bg-sky-50 border-3 border-slate-300 rounded-2xl p-3.5 text-left flex items-center gap-3 font-black text-slate-800 text-sm sm:text-base transition-all';
+
+        const badge = document.createElement('span');
+        badge.className = 'w-8 h-8 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-900 flex items-center justify-center shrink-0 font-black text-sm';
+        badge.textContent = labels[idx];
+
+        const content = document.createElement('span');
+        content.className = 'flex-1 leading-snug';
+        content.textContent = isRockNameStage ? `${rockIcons[optText] || '🪨'} ${optText}` : optText;
+
+        btn.appendChild(badge);
+        btn.appendChild(content);
+
+        btn.onclick = () => handleOptionSelect(btn, optText, correctAnswer);
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleOptionSelect(btnElement, selectedValue, correctAnswer) {
+      const currentCase = gameState.cases[gameState.currentIndex];
+      const allBtns = document.querySelectorAll('.option-btn');
+
+      if (selectedValue === correctAnswer) {
+        // 答對處理
+        SoundFX.correct();
+        allBtns.forEach(b => b.disabled = true);
+        btnElement.classList.remove('bg-white', 'border-slate-300');
+        btnElement.classList.add('bg-emerald-400', 'border-emerald-700', 'text-white');
+
+        if (gameState.stage === 1) {
+          showFeedback(true, '辨認正確！', `冇錯，呢塊就係「${currentCase.name}」（${currentCase.category}）！準備接受第二階段追問...`);
+          setTimeout(() => {
+            gameState.stage = 2;
+            renderStageUI();
+          }, 1150);
+        } else {
+          // 兩階段皆完成，正式破案！
+          clearInterval(gameState.timerInterval);
+          SoundFX.victory();
+          const timeSpent = 60 - gameState.timeLeft;
+          gameState.totalTimeUsed += timeSpent;
+          gameState.solvedCount += 1;
+
+          // 計分：基礎分 100 + 剩餘時間獎勵（每秒 1 分，最高 60 分）
+          const timeBonus = gameState.timeLeft;
+          const roundPoints = 100 + timeBonus;
+          gameState.score += roundPoints;
+          updateHUD();
+
+          showFeedback(true, '案件圓滿破解！', `兩階段全中！獲得基礎 100 分 + 時間獎勵 ${timeBonus} 分！`);
+          setTimeout(() => {
+            showRoundResultModal(true, roundPoints, timeBonus);
+          }, 1100);
+        }
+      } else {
+        // 答錯處理
+        SoundFX.wrong();
+        btnElement.disabled = true;
+        btnElement.classList.remove('bg-white', 'border-slate-300');
+        btnElement.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-700', 'animate-shake');
+
+        gameState.wrongAttemptsInCurrentRound += 1;
+
+        // 記錄錯題到偵探筆記（避免重複加入同一關卡）
+        recordMistake(currentCase, gameState.stage === 1 ? `辨認岩石時誤選了「${selectedValue}」` : `特質追擊題答錯（誤選：${selectedValue}）`);
+
+        // 扣減少許時間（3秒）作為偵探推理失誤懲罰，增加緊張感
+        gameState.timeLeft = Math.max(1, gameState.timeLeft - 3);
+        updateTimerVisual();
+
+        showFeedback(false, '哎呀，唔係呢個喎！（時間 -3 秒）', '唔緊要，再睇真啲線索或者用「偵探錦囊」幫手啦！');
+      }
+    }
+
+    function showFeedback(isSuccess, title, desc) {
+      const banner = document.getElementById('feedback-banner');
+      const icon = document.getElementById('feedback-icon');
+      const titleEl = document.getElementById('feedback-title');
+      const descEl = document.getElementById('feedback-desc');
+
+      banner.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-400', 'text-emerald-900', 'bg-rose-50', 'border-rose-400', 'text-rose-900');
+
+      if (isSuccess) {
+        banner.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-900');
+        icon.textContent = '🎉';
+      } else {
+        banner.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+        icon.textContent = '💦';
+      }
+
+      titleEl.textContent = title;
+      descEl.textContent = desc;
+    }
+
+    /* ==========================================================================
+       6. 偵探錦囊（提示系統 - 全場共用 3 次，排除一個錯誤選項 + 給予提示）
+       ========================================================================== */
+    function useHint() {
+      if (gameState.hintsLeft <= 0 || gameState.hintUsedInCurrentStage) return;
+
+      SoundFX.hint();
+      gameState.hintsLeft -= 1;
+      gameState.hintUsedInCurrentStage = true;
+      updateHUD();
+
+      const currentCase = gameState.cases[gameState.currentIndex];
+      const stageData = gameState.stage === 1 ? currentCase.stage1 : currentCase.stage2;
+
+      // 顯示提示對話
+      document.getElementById('detective-speech').textContent = `💡【偵探錦囊】${stageData.hint}`;
+
+      // 自動排除一個尚未被禁用的錯誤選項
+      const allBtns = Array.from(document.querySelectorAll('.option-btn'));
+      const activeWrongBtns = allBtns.filter(btn => !btn.disabled && btn.dataset.value !== stageData.answer);
+
+      if (activeWrongBtns.length > 0) {
+        const targetBtn = activeWrongBtns[Math.floor(Math.random() * activeWrongBtns.length)];
+        targetBtn.disabled = true;
+        targetBtn.classList.add('opacity-40', 'line-through', 'bg-slate-100');
+      }
+    }
+
+    /* ==========================================================================
+       7. 60秒倒數計時器邏輯
+       ========================================================================== */
+    function startTimer() {
+      clearInterval(gameState.timerInterval);
+      updateTimerVisual();
+
+      gameState.timerInterval = setInterval(() => {
+        gameState.timeLeft -= 1;
+        updateTimerVisual();
+
+        if (gameState.timeLeft <= 10 && gameState.timeLeft > 0) {
+          SoundFX.tick();
+        }
+
+        if (gameState.timeLeft <= 0) {
+          clearInterval(gameState.timerInterval);
+          handleTimeOut();
+        }
+      }, 1000);
+    }
+
+    function updateTimerVisual() {
+      const timerText = document.getElementById('timer-text');
+      const timerBar = document.getElementById('timer-bar');
+      const pct = Math.max(0, (gameState.timeLeft / 60) * 100);
+
+      timerText.textContent = `${gameState.timeLeft} 秒`;
+      timerBar.style.width = `${pct}%`;
+
+      if (gameState.timeLeft <= 10) {
+        timerText.className = 'text-rose-600 font-black text-base animate-pulse';
+        timerBar.className = 'h-full rounded-full transition-all duration-300 timer-urgent';
+      } else if (gameState.timeLeft <= 25) {
+        timerText.className = 'text-amber-600 font-black text-base';
+        timerBar.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+      } else {
+        timerText.className = 'text-emerald-600 font-black text-base';
+        timerBar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+      }
+    }
+
+    function handleTimeOut() {
+      SoundFX.wrong();
+      const currentCase = gameState.cases[gameState.currentIndex];
+      gameState.totalTimeUsed += 60;
+
+      recordMistake(currentCase, '超過 60 秒時限，未能及時破案');
+      showRoundResultModal(false, 0, 0);
+    }
+
+    /* ==========================================================================
+       8. 單關結算彈窗 & 錯題筆記記錄
+       ========================================================================== */
+    function recordMistake(rockCase, reasonText) {
+      const existing = gameState.mistakeNotes.find(item => item.id === rockCase.id);
+      if (!existing) {
+        gameState.mistakeNotes.push({
+          id: rockCase.id,
+          name: rockCase.name,
+          category: rockCase.category,
+          svgKey: rockCase.svgKey,
+          reason: reasonText,
+          encyclopedia: rockCase.encyclopedia
+        });
+      }
+    }
+
+    function showRoundResultModal(isSolved, roundPoints, timeBonus) {
+      const currentCase = gameState.cases[gameState.currentIndex];
+      showScreen('screen-round-result');
+
+      const panel = document.getElementById('screen-round-result');
+      const emojiEl = document.getElementById('round-result-emoji');
+      const titleEl = document.getElementById('round-result-title');
+      const subEl = document.getElementById('round-result-subtitle');
+
+      if (isSolved) {
+        panel.className = 'w-full max-w-xl bg-white border-4 border-emerald-400 rounded-[2rem] p-6 sm:p-8 shadow-2xl text-center animate-pop';
+        emojiEl.textContent = '🎉';
+        titleEl.textContent = '案件成功破解！';
+        subEl.className = 'text-sm sm:text-base font-bold text-emerald-600 mb-4';
+        subEl.textContent = `本案獲得 +${roundPoints} 分（基礎 100 分 + 剩餘時間獎勵 ${timeBonus} 分）`;
+      } else {
+        panel.className = 'w-full max-w-xl bg-white border-4 border-rose-400 rounded-[2rem] p-6 sm:p-8 shadow-2xl text-center animate-pop';
+        emojiEl.textContent = '⏰';
+        titleEl.textContent = '時間到！破案失敗';
+        subEl.className = 'text-sm sm:text-base font-bold text-rose-600 mb-4';
+        subEl.textContent = '唔好灰心！睇清楚下面嘅岩石檔案，記低重點再戰下一關！';
+      }
+
+      document.getElementById('round-result-svg').innerHTML = RockSVGs[currentCase.svgKey];
+      document.getElementById('round-result-category').textContent = currentCase.category;
+      document.getElementById('round-result-rockname').textContent = `${currentCase.name} (${currentCase.engName})`;
+      document.getElementById('round-result-fact').textContent = currentCase.encyclopedia;
+
+      const nextBtn = document.getElementById('btn-next-round');
+      if (gameState.currentIndex >= gameState.cases.length - 1) {
+        nextBtn.textContent = '📊 查看總結成績與偵探筆記';
+      } else {
+        nextBtn.textContent = `前往第 ${gameState.currentIndex + 2} 宗案件 ➔`;
+      }
+    }
+
+    function nextRound() {
+      SoundFX.click();
+      if (gameState.currentIndex < gameState.cases.length - 1) {
+        gameState.currentIndex += 1;
+        loadCurrentCase();
+      } else {
+        showFinalSummary();
+      }
+    }
+
+    /* ==========================================================================
+       9. 最終結算畫面與「偵探筆記（溫習重點）」生成
+       ========================================================================== */
+    function showFinalSummary() {
+      SoundFX.victory();
+      showScreen('screen-summary');
+
+      // 稱號評級
+      let medal = '🥉';
+      let rankTitle = '見習小偵探';
+      let comment = '你已經踏出成為地質神探嘅第一步！快啲重溫下面嘅「偵探筆記」，下次一定可以全數破案！';
+
+      if (gameState.solvedCount === 7 && gameState.score >= 900) {
+        medal = '👑';
+        rankTitle = '香港地質大師';
+        comment = '太震撼喇！7 宗懸案全部極速破解，你對火成岩、沉積岩同變質岩嘅認識簡直係專家級！';
+      } else if (gameState.solvedCount >= 5) {
+        medal = '🏆';
+        rankTitle = '高級地質神探';
+        comment = '表現非常出色！你已經掌握咗大部分岩石嘅特徵同成因，繼續保持偵探頭腦！';
+      } else if (gameState.solvedCount >= 3) {
+        medal = '🎖️';
+        rankTitle = '潛力地質偵探';
+        comment = '唔錯嘅表現！多啲用放大鏡留意岩石嘅結晶、氣孔同層理，你一定會越做越好！';
+      }
+
+      document.getElementById('final-medal').textContent = medal;
+      document.getElementById('final-rank-title').textContent = rankTitle;
+      document.getElementById('final-rank-comment').textContent = comment;
+
+      // 數據統計
+      document.getElementById('stat-score').textContent = `${gameState.score} 分`;
+      document.getElementById('stat-solved').textContent = `${gameState.solvedCount} / 7`;
+      const avgTime = gameState.solvedCount > 0
+        ? Math.round(gameState.totalTimeUsed / gameState.cases.length)
+        : 60;
+      document.getElementById('stat-avg-time').textContent = `${avgTime} 秒`;
+
+      // 渲染偵探筆記
+      const notesList = document.getElementById('detective-notes-list');
+      const notesBadge = document.getElementById('notes-badge');
+      notesList.innerHTML = '';
+
+      if (gameState.mistakeNotes.length === 0) {
+        notesBadge.textContent = '🌟 零失誤完美通關！全系列精華總表';
+        notesBadge.className = 'text-xs font-black bg-emerald-200 text-emerald-900 px-3 py-1 rounded-full';
+
+        ROCK_CASES.forEach(rock => {
+          notesList.appendChild(createNoteCard(rock, '✅ 完美破案！已掌握此岩石重點'));
+        });
+      } else {
+        notesBadge.textContent = `需要重點溫習：${gameState.mistakeNotes.length} 種岩石`;
+        notesBadge.className = 'text-xs font-black bg-rose-200 text-rose-900 px-3 py-1 rounded-full';
+
+        gameState.mistakeNotes.forEach(mistake => {
+          notesList.appendChild(createNoteCard(mistake, `⚠️ 失誤記錄：${mistake.reason}`));
+        });
+      }
+    }
+
+    function createNoteCard(rockObj, statusNote) {
+      const card = document.createElement('div');
+      card.className = 'bg-white border-2 border-amber-200 rounded-2xl p-3.5 flex items-start gap-3 shadow-sm';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'w-14 h-14 bg-slate-800 rounded-xl p-1 shrink-0';
+      thumb.innerHTML = RockSVGs[rockObj.svgKey];
+
+      const body = document.createElement('div');
+      body.className = 'flex-1';
+
+      const header = document.createElement('div');
+      header.className = 'flex flex-wrap items-center gap-2 mb-1';
+      header.innerHTML = `
+        <span class="font-black text-slate-900 text-base">${rockObj.name}</span>
+        <span class="text-xs font-black px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">${rockObj.category}</span>
+        <span class="text-xs font-bold text-rose-600">${statusNote}</span>
+      `;
+
+      const desc = document.createElement('p');
+      desc.className = 'text-xs sm:text-sm text-slate-700 font-medium leading-relaxed';
+      desc.textContent = rockObj.encyclopedia;
+
+      body.appendChild(header);
+      body.appendChild(desc);
+      card.appendChild(thumb);
+      card.appendChild(body);
+      return card;
+    }
+
+    /* ==========================================================================
+       10. 互動式「放大鏡檢視模式」事件綁定（同時支援滑鼠與 iPad 觸控）
+       ========================================================================== */
+    (function initMagnifier() {
+      const stage = document.getElementById('rock-stage');
+      const magnifier = document.getElementById('magnifier');
+      const clone = document.getElementById('magnifier-clone');
+      const baseRock = document.getElementById('rock-svg-container');
+
+      const ZOOM = 2.2;
+
+      function updateMagnifierPosition(clientX, clientY) {
+        const stageRect = stage.getBoundingClientRect();
+        const rockRect = baseRock.getBoundingClientRect();
+
+        // 相對於舞台的座標
+        const relX = clientX - stageRect.left;
+        const relY = clientY - stageRect.top;
+
+        // 限制鏡片在舞台範圍內移動
+        const lensRadius = magnifier.offsetWidth / 2;
+        const clampedX = Math.max(lensRadius * 0.4, Math.min(stageRect.width - lensRadius * 0.4, relX));
+        const clampedY = Math.max(lensRadius * 0.4, Math.min(stageRect.height - lensRadius * 0.4, relY));
+
+        magnifier.classList.remove('hidden');
+        magnifier.style.left = `${clampedX - lensRadius}px`;
+        magnifier.style.top = `${clampedY - lensRadius}px`;
+
+        // 計算岩石內部的對應焦點座標，讓放大後的克隆 SVG 對準滑鼠/手指位置
+        const focusX = clientX - rockRect.left;
+        const focusY = clientY - rockRect.top;
+
+        clone.style.width = `${rockRect.width}px`;
+        clone.style.height = `${rockRect.height}px`;
+        clone.style.transformOrigin = '0 0';
+        clone.style.transform = `translate(${lensRadius - focusX * ZOOM}px, ${lensRadius - focusY * ZOOM}px) scale(${ZOOM})`;
+      }
+
+      // 滑鼠事件
+      stage.addEventListener('mousemove', (e) => {
+        updateMagnifierPosition(e.clientX, e.clientY);
+      });
+      stage.addEventListener('mouseleave', () => {
+        magnifier.classList.add('hidden');
+      });
+
+      // iPad / 手機觸控事件
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          const t = e.touches[0];
+          updateMagnifierPosition(t.clientX, t.clientY);
+        }
+      }, { passive: true });
+
+      stage.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          const t = e.touches[0];
+          updateMagnifierPosition(t.clientX, t.clientY);
+        }
+      }, { passive: true });
+
+      stage.addEventListener('touchend', () => {
+        magnifier.classList.add('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
